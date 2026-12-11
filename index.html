@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>실시간 랜덤채팅</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #ef4444;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --my-bubble: #2563eb;
+      --other-bubble: #f1f5f9;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      max-height: 760px;
+      background: var(--card);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    @media (min-width: 520px) {
+      .app {
+        height: 90dvh;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+      }
+    }
+
+    /* 상단 헤더 */
+    .header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+    }
+
+    .header-title {
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .badge.demo {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .btn-sm:hover {
+      background: #f9fafb;
+    }
+
+    .btn-sm.danger {
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    /* 화면 전환 영역 */
+    .screen {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* 1. 로비 화면 */
+    .lobby {
+      justify-content: center;
+      align-items: center;
+      padding: 28px;
+      text-align: center;
+      gap: 18px;
+    }
+
+    .lobby h2 {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .lobby p {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .input-group {
+      width: 100%;
+      max-width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .input-field:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    /* 2. 매칭 중 화면 */
+    .searching {
+      justify-content: center;
+      align-items: center;
+      padding: 28px;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #e5e7eb;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 3. 채팅 화면 */
+    .messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #f8fafc;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 78%;
+    }
+
+    .msg-row.mine {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.other {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .msg-sender {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      padding: 0 4px;
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.45;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg-row.mine .msg-bubble {
+      background: var(--my-bubble);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-row.other .msg-bubble {
+      background: var(--other-bubble);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-system {
+      align-self: center;
+      font-size: 12px;
+      color: var(--muted);
+      background: #e5e7eb;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin: 4px 0;
+    }
+
+    .chat-footer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .chat-input:focus {
+      border-color: var(--primary);
+    }
+
+    .chat-input:disabled {
+      background: #f3f4f6;
+    }
+
+    .btn-send {
+      padding: 0 18px;
+      border: none;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-send:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-title">
+        <span>랜덤채팅</span>
+        <span id="modeBadge" class="badge demo">데모 모드</span>
+      </div>
+      <div id="chatActions" class="header-actions hidden">
+        <button id="nextBtn" class="btn-sm">다음 상대</button>
+        <button id="leaveBtn" class="btn-sm danger">나가기</button>
+      </div>
+    </header>
+
+    <!-- 로비 화면 -->
+    <section id="lobbyScreen" class="screen active lobby">
+      <h2>새로운 사람과 대화해 보세요</h2>
+      <p>버튼을 누르면 현재 접속 중인 상대와<br>실시간 1:1 익명 채팅이 연결됩니다.</p>
+      <div class="input-group">
+        <input id="nicknameInput" class="input-field" type="text" maxlength="12" placeholder="닉네임 (비워두면 자동 생성)" />
+        <button id="startBtn" class="btn-primary">랜덤 매칭 시작</button>
+      </div>
+    </section>
+
+    <!-- 매칭 대기 화면 -->
+    <section id="searchingScreen" class="screen searching">
+      <div class="spinner"></div>
+      <h3>상대방을 찾고 있습니다...</h3>
+      <p style="font-size: 13px; color: var(--muted);">다른 사용자가 접속하면 자동으로 연결됩니다.</p>
+      <button id="cancelSearchBtn" class="btn-sm" style="margin-top: 8px; padding: 8px 16px;">매칭 취소</button>
+    </section>
+
+    <!-- 채팅 화면 -->
+    <section id="chatScreen" class="screen">
+      <div id="messages" class="messages"></div>
+      <div id="reconnectBar" class="hidden" style="padding: 10px; background: #fff; border-top: 1px solid var(--border); text-align: center;">
+        <button id="rematchBtn" class="btn-primary" style="max-width: 240px;">새 상대 찾기</button>
+      </div>
+      <form id="chatForm" class="chat-footer">
+        <input id="chatInput" class="chat-input" type="text" placeholder="메시지를 입력하세요..." autocomplete="off" />
+        <button id="sendBtn" class="btn-send" type="submit">전송</button>
+      </form>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      get,
+      push,
+      remove,
+      onValue,
+      onChildAdded,
+      onDisconnect,
+      runTransaction,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // =========================================================================
+    // [필수 설정] Firebase 콘솔에서 발급받은 설정값을 아래에 붙여넣으세요.
+    // 설정을 넣지 않으면 자동으로 '데모 모드(혼자 테스트용)'로 작동합니다.
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "000000000000",
+      appId: "1:000000000000:web:000000000000"
+    };
+
+    const isDemoMode = firebaseConfig.apiKey === "YOUR_API_KEY";
+    let db = null;
+
+    if (!isDemoMode) {
+      const app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      const badge = document.getElementById("modeBadge");
+      badge.textContent = "실시간 서버";
+      badge.classList.remove("demo");
+    }
+
+    // 상태 변수
+    const myId = "u_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now();
+    let myNickname = "";
+    let currentRoomId = null;
+    let unsubscribers = [];
+    let queueDisconnectRef = null;
+    let partnerJoined = false;
+
+    // DOM 요소
+    const screens = {
+      lobby: document.getElementById("lobbyScreen"),
+      searching: document.getElementById("searchingScreen"),
+      chat: document.getElementById("chatScreen")
+    };
+    const chatActions = document.getElementById("chatActions");
+    const messagesEl = document.getElementById("messages");
+    const chatInput = document.getElementById("chatInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const reconnectBar = document.getElementById("reconnectBar");
+
+    function showScreen(name) {
+      Object.values(screens).forEach((el) => el.classList.remove("active"));
+      screens[name].classList.add("active");
+      chatActions.classList.toggle("hidden", name !== "chat");
+    }
+
+    function addSystemMessage(text) {
+      const div = document.createElement("div");
+      div.className = "msg-system";
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function addChatMessage(senderId, senderName, text) {
+      const isMine = senderId === myId;
+      const row = document.createElement("div");
+      row.className = `msg-row ${isMine ? "mine" : "other"}`;
+
+      if (!isMine) {
+        const nameEl = document.createElement("div");
+        nameEl.className = "msg-sender";
+        nameEl.textContent = senderName || "익명";
+        row.appendChild(nameEl);
+      }
+
+      const bubble = document.createElement("div");
+      bubble.className = "msg-bubble";
+      bubble.textContent = text;
+      row.appendChild(bubble);
+
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function setChatEnabled(enabled) {
+      chatInput.disabled = !enabled;
+      sendBtn.disabled = !enabled;
+      reconnectBar.classList.toggle("hidden", enabled);
+      if (enabled) chatInput.focus();
+    }
+
+    async function cleanupSession() {
+      unsubscribers.forEach((unsub) => {
+        if (typeof unsub === "function") unsub();
+      });
+      unsubscribers = [];
+      partnerJoined = false;
+
+      if (queueDisconnectRef) {
+        await queueDisconnectRef.cancel().catch(() => {});
+        queueDisconnectRef = null;
+      }
+
+      if (!isDemoMode && db) {
+        // 내가 대기열에 있었다면 제거
+        const qRef = ref(db, "matchQueue");
+        const qSnap = await get(qRef).catch(() => null);
+        if (qSnap && qSnap.exists() && qSnap.val().uid === myId) {
+          await remove(qRef).catch(() => {});
+        }
+
+        // 현재 방에서 내 정보 제거
+        if (currentRoomId) {
+          await remove(ref(db, `rooms/${currentRoomId}/participants/${myId}`)).catch(() => {});
+        }
+      }
+      currentRoomId = null;
+    }
+
+    async function startMatching() {
+      await cleanupSession();
+
+      const rawNick = document.getElementById("nicknameInput").value.trim();
+      myNickname = rawNick || `익명_${Math.floor(1000 + Math.random() * 9000)}`;
+      messagesEl.innerHTML = "";
+      showScreen("searching");
+
+      // 데모 모드 (Firebase 설정 전 테스트용)
+      if (isDemoMode) {
+        setTimeout(() => {
+          currentRoomId = "demo_room";
+          showScreen("chat");
+          setChatEnabled(true);
+          addSystemMessage("데모 모드: 테스트 봇과 연결되었습니다. (Firebase 키를 넣으면 실제 사용자와 매칭됩니다)");
+        }, 900);
+        return;
+      }
+
+      // Firebase 실시간 1:1 매칭 트랜잭션
+      const queueRef = ref(db, "matchQueue");
+      let matchedPartner = null;
+      let createdRoomId = null;
+
+      const txResult = await runTransaction(queueRef, (current) => {
+        const now = Date.now();
+        // 대기 중인 다른 사용자가 있고 60초 이내라면 매칭 성사 후 대기열 비우기
+        if (current && current.uid !== myId && now - current.createdAt < 60000) {
+          matchedPartner = current;
+          return null;
+        }
+        // 대기자가 없으면 내가 대기열에 등록
+        matchedPartner = null;
+        createdRoomId = "room_" + now + "_" + Math.random().toString(36).slice(2, 7);
+        return {
+          uid: myId,
+          nickname: myNickname,
+          roomId: createdRoomId,
+          createdAt: now
+        };
+      });
+
+      if (!txResult.committed) {
+        addSystemMessage("매칭 중 오류가 발생했습니다. 다시 시도해 주세요.");
+        showScreen("lobby");
+        return;
+      }
+
+      if (matchedPartner) {
+        // 2번째 입장자: 기존 대기자의 방에 참가
+        currentRoomId = matchedPartner.roomId;
+        const myPartRef = ref(db, `rooms/${currentRoomId}/participants/${myId}`);
+        onDisconnect(myPartRef).remove();
+        await set(myPartRef, { nickname: myNickname, joinedAt: serverTimestamp() });
+        enterChatRoom(currentRoomId, matchedPartner.nickname);
+      } else {
+        // 1번째 입장자: 대기열에 등록됨 -> 상대방 입장 감시
+        currentRoomId = createdRoomId;
+        queueDisconnectRef = onDisconnect(queueRef);
+        queueDisconnectRef.remove();
+
+        const myPartRef = ref(db, `rooms/${currentRoomId}/participants/${myId}`);
+        onDisconnect(myPartRef).remove();
+        await set(myPartRef, { nickname: myNickname, joinedAt: serverTimestamp() });
+
+        const partsRef = ref(db, `rooms/${currentRoomId}/participants`);
+        const unsubWait = onValue(partsRef, async (snap) => {
+          const val = snap.val() || {};
+          const otherIds = Object.keys(val).filter((id) => id !== myId);
+          if (otherIds.length > 0 && !partnerJoined) {
+            unsubWait();
+            if (queueDisconnectRef) {
+              await queueDisconnectRef.cancel().catch(() => {});
+              queueDisconnectRef = null;
+            }
+            const partnerNick = val[otherIds[0]].nickname || "익명";
+            enterChatRoom(currentRoomId, partnerNick);
+          }
+        });
+        unsubscribers.push(unsubWait);
+      }
+    }
+
+    function enterChatRoom(roomId, partnerNick) {
+      partnerJoined = true;
+      showScreen("chat");
+      setChatEnabled(true);
+      addSystemMessage(`'${partnerNick}'님과 연결되었습니다. 인사를 건네보세요!`);
+
+      // 메시지 수신 리스너
+      const msgsRef = ref(db, `rooms/${roomId}/messages`);
+      const unsubMsgs = onChildAdded(msgsRef, (snap) => {
+        const msg = snap.val();
+        if (msg) {
+          addChatMessage(msg.senderId, msg.nickname, msg.text);
+        }
+      });
+      unsubscribers.push(unsubMsgs);
+
+      // 상대방 퇴장 감지 리스너
+      const partsRef = ref(db, `rooms/${roomId}/participants`);
+      const unsubParts = onValue(partsRef, (snap) => {
+        const val = snap.val() || {};
+        const otherIds = Object.keys(val).filter((id) => id !== myId);
+        if (partnerJoined && otherIds.length === 0) {
+          partnerJoined = false;
+          addSystemMessage("상대방이 대화를 종료했습니다.");
+          setChatEnabled(false);
+        }
+      });
+      unsubscribers.push(unsubParts);
+    }
+
+    async function sendMessage(text) {
+      if (!text.trim()) return;
+
+      if (isDemoMode) {
+        addChatMessage(myId, myNickname, text);
+        setTimeout(() => {
+          addChatMessage("bot", "테스트 봇", `입력하신 "${text}" 메시지가 잘 전송되었습니다!`);
+        }, 500);
+        return;
+      }
+
+      if (!currentRoomId || !partnerJoined) return;
+      const msgsRef = ref(db, `rooms/${currentRoomId}/messages`);
+      await push(msgsRef, {
+        senderId: myId,
+        nickname: myNickname,
+        text: text.trim(),
+        timestamp: serverTimestamp()
+      });
+    }
+
+    // 이벤트 연결
+    document.getElementById("startBtn").addEventListener("click", startMatching);
+    document.getElementById("rematchBtn").addEventListener("click", startMatching);
+    document.getElementById("nextBtn").addEventListener("click", startMatching);
+
+    document.getElementById("cancelSearchBtn").addEventListener("click", async () => {
+      await cleanupSession();
+      showScreen("lobby");
+    });
+
+    document.getElementById("leaveBtn").addEventListener("click", async () => {
+      await cleanupSession();
+      showScreen("lobby");
+    });
+
+    document.getElementById("chatForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = chatInput.value;
+      if (!text.trim()) return;
+      chatInput.value = "";
+      await sendMessage(text);
+    });
+  </script>
+</body>
+</html>
